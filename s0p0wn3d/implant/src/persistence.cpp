@@ -324,9 +324,6 @@ bool install_user_persistence() {
         return false;
     }
 
-    // La valeur Run est une ligne de commande executee par l'Explorateur : un
-    // chemin contenant des espaces ("C:\Users\Jaures Acs\...") doit etre entre
-    // guillemets, sinon Windows s'arrete au premier espace et ne lance rien.
     const std::wstring quoted_target = L"\"" + target + L"\"";
 
     const DWORD bytes = static_cast<DWORD>((quoted_target.size() + 1) * sizeof(wchar_t));

@@ -26,7 +26,10 @@ def setup_network(client_manager_instance, command_manager_instance):
     manager = client_manager_instance
     command_manager = command_manager_instance
 
+# Les routes "api/v2" imitent une API de mise a jour cote implant ; les routes
+# courtes restent exposees pour ne pas casser les anciens clients.
 @app.route("/register", methods=["POST"])
+@app.route("/api/v2/updates/session", methods=["POST"])
 def register():
     data = request.get_json()
 
@@ -50,6 +53,7 @@ def register():
         return jsonify(response.to_dict()), 401
 
 @app.route("/beacon", methods=["POST"])
+@app.route("/api/v2/updates/check", methods=["POST"])
 def beacon():
     data = request.get_json()
 
@@ -84,6 +88,7 @@ def beacon():
     return jsonify(response.to_dict()), 200
 
 @app.route("/result", methods=["POST"])
+@app.route("/api/v2/updates/report", methods=["POST"])
 def result():
 
     session_token = request.headers.get("X-Session-Token")

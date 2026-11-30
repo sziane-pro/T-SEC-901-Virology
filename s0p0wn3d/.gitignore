@@ -16,3 +16,7 @@ implant/compile_commands.json
 *.iobj
 *.ipdb
 *.exp
+
+# Sorties du compilateur de ressources (rc.exe)
+*.res
+RC*

@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.15)
 
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 
-project(sopown3d_implant LANGUAGES CXX)
+project(sopown3d_implant LANGUAGES CXX RC)
 
 # Le code utilise std::string::data() en lecture/ecriture : C++17 obligatoire.
 set(CMAKE_CXX_STANDARD 17)
@@ -10,6 +10,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 add_executable(sopown3d_implant
+    resources/app.rc
     src/main.cpp
     src/network.cpp
     src/beacon.cpp

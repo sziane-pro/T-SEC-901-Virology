@@ -121,7 +121,10 @@ def result():
     )
 
     if success:
-        return jsonify({"status": "ACK"}), 200
+        return jsonify({
+            "status": "ACK",
+            "message": success
+        }), 200
     else:
         return jsonify({"error": "Unknown command"}), 404
 

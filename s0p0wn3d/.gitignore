@@ -5,6 +5,8 @@ implant/build/
 implant/.vs/
 implant/CMakeUserPresets.json
 implant/compile_commands.json
+c2/config/*.pem
+c2/controller/tmp.py
 
 *.obj
 *.pdb

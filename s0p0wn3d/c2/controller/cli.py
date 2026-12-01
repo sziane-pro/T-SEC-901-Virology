@@ -1,71 +1,168 @@
-from controller.models.client_identity import ClientIdentity
-from controller.clients import ClientManager
-from controller.commands import CommandManager
+import cmd
 from controller.network import network_check
-from datetime import datetime
 import questionary
+from datetime import datetime
 
-def start_cli(manager, command_manager):
-    while True:
-        choices = questionary.select(
-            "Select an option:",
-            choices=["Afficher les informations réseau", "Lister les agents", "Générer un agent", "Envoyer une commande", "Quitter"]
-        ).ask()
-        if choices is None:
-            raise SystemExit(1)
-            break
-        # elif choices == "Afficher les informations client":
-        #     client = manager.get_client_info()
-        #     print(f"Client ID: {client.client_id}")
-        #     print(f"Registered At: {client.registered_at}")
-        #     print(f"Private IP: {client.ip_private}")
-        #     continue
-        elif choices == "Afficher les informations réseau":
-            url = questionary.text(
-                "url :",
-                default="https://google.com",       
-                validate=lambda val: "http" in val or "https" in val or "URL invalide", 
-                qmark="?",                        
-                instruction="(tapez votre url)",
-            ).ask()
-            timeout = questionary.text(
-                "timeout :",
-                default="10",       
-                validate=lambda val: val.isdigit() or "Timeout invalide", 
-                qmark="?",                        
-                instruction="(tapez votre timeout)",
-            ).ask()
-            network_status = network_check(url, timeout=int(timeout))
-            if network_status is True:
-                print("Network is up and running.")
-            elif network_status is False:
-                print("Network is down.")
-            else:
-                print(network_status)
-            continue
-        elif choices == "Lister les agents":
-            clients = manager.get_clients_summary()
-            if not clients:
-                print("Aucun agent disponible")
-            for c in clients:
-                statut_icone = "🟢 En ligne" if c["is_active"] else "🔴 Hors ligne"
-                print(f"[{c['client_id'][:8]}] | {statut_icone} | Dernière vue: {c['last_seen']}")
-            continue
-        elif choices == "Générer un agent":
+class C2Console(cmd.Cmd):
+    prompt = 'sOPown3d > '
+    intro = """
+        ___________                     _____     _ 
+        |  _  | ___ \                  |____ |   | |
+     ___| | | | |_/ /____      ___ __      / / __| |
+    / __| | | |  __/ _ \ \ /\ / / '_ \     \ \/ _` |
+    \__ \ \_/ / | | (_) \ V  V /| | | |.___/ / (_| |
+    |___/\___/\_|  \___/ \_/\_/ |_| |_|\____/ \__,_|
+                                                                                          
+    [ C2 Controller v1.0 - Ready ]
+    Tapez 'help' ou '?' pour voir les commandes.
+    """
+
+    def __init__(self, manager, command_manager):
+        super().__init__()
+        self.manager = manager
+        self.command_manager = command_manager
+        self.current_target = None 
+
+    # COMMANDE 1 : Lister les agents
+    def do_list(self, arg):
+        """Affiche la liste des agents connectés. Usage: list"""
+        clients = self.manager.get_clients_summary()
+        if not clients:
+            print("Aucun agent disponible")
+            return
+        for c in clients:
+            statut_icone = "🟢 En ligne" if c["is_active"] else "🔴 Hors ligne"
+            print(f"[{c['client_id'][:8]}] | {statut_icone} | Dernière vue: {c['last_seen']}")
+
+    # COMMANDE 2 : Générer un agent
+    def do_generate(self, arg):
+        """Génère un nouvel agent. Usage: generate <nom> <shared_key> OU juste 'generate' pour interactif."""
+        args = arg.split()
+        
+        # Si l'utilisateur tape juste "generate", on utilise questionary
+        if len(args) < 2:
             client = questionary.text("Nom de l'agent : ").ask()
             key = questionary.text("Définissez votre shared_key : ").ask()
-            manager.create_client(client, key)
-            print(f"[+] Agent `{client}` créer avec succès")
-            print(f"[+] Clé `{key}` créer avec succès")
-            continue
-        elif choices == "Envoyer une commande":
-            client_id = questionary.text("ID de l'agent cible : ").ask()
-            command = questionary.text("Commande à exécuter (ex: whoami) : ").ask()
-            command_id = command_manager.generate_command_id()
-            command_manager.queue_command(client_id, command_id, command)
-            print(f"Commande '{command}' mise en file pour l'agent {client_id}.")
-            print("Elle sera envoyée au prochain beacon.")
-            continue
-        elif choices == "Quitter":
-            print("Exiting the program.")
-            break
+            if not client or not key:
+                return
+        else:
+            # Si l'utilisateur tape "generate agent1 dummy_key"
+            client, key = args[0], args[1]
+
+        self.manager.create_client(client, key)
+        print(f"[+] Agent `{client}` créé avec succès")
+        print(f"[+] Clé `{key}` créée avec succès")
+
+    # COMMANDE 3 : Sélectionner un agent
+    def do_use(self, arg):
+        """Sélectionne un agent cible. Usage: use [client_id]"""
+        
+        # CAS 1 : L'utilisateur a tapé "use" tout court -> On affiche le menu interactif
+        if not arg:
+            clients = self.manager.get_clients_summary()
+            if not clients:
+                print("[-] Aucun agent disponible.")
+                return
+            
+            agent_choices = [
+                questionary.Choice(
+                    title=f"{c['client_id']} | {'🟢 En ligne' if c['is_active'] else '🔴 Hors ligne'}",
+                    value=c['client_id']
+                )
+                for c in clients
+            ]
+            
+            target_client_id = questionary.select(
+                "Sélectionnez l'agent cible :",
+                choices=agent_choices
+            ).ask()
+            
+            if target_client_id is None:
+                return
+                
+            self.current_target = target_client_id
+
+        # CAS 2 :
+        else:
+            clients = self.manager.get_clients_summary()
+            target = next((c for c in clients if c['client_id'].startswith(arg)), None)
+            
+            if target:
+                self.current_target = target['client_id']
+            else:
+                print(f"[-] Agent introuvable avec l'ID : {arg}")
+                return
+
+        # Mise à jour du prompt
+        self.prompt = f"sOPown3d({self.current_target[:8]}) > "
+        print(f"[+] Agent sélectionné : {self.current_target}")
+        print("[*] Tapez 'back' pour revenir au menu principal.")
+
+    # COMMANDE 4 : Envoyer une commande (Utilise la cible sélectionnée)
+    def do_send(self, arg):
+        """Envoie une commande à l'agent sélectionné. Usage: send <commande>"""
+        if not self.current_target:
+            print("[-] Veuillez d'abord sélectionner un agent avec 'use <id>'.")
+            return
+            
+        if not arg:
+            print("[-] Erreur : Spécifiez une commande (ex: send whoami)")
+            return
+            
+        command_id = self.command_manager.generate_command_id()
+        self.command_manager.queue_command(self.current_target, command_id, arg)
+        print(f"[+] Commande '{arg}' mise en file d'attente pour l'agent {self.current_target[:8]}.")
+        print("[*] Elle sera envoyée au prochain beacon.")
+
+    # COMMANDE 5 : Vérification réseau
+    def do_netcheck(self, arg):
+        """Vérifie la connectivité réseau. Usage: netcheck <url> [timeout]"""
+        if not arg:
+            url = questionary.text("url :", default="https://google.com").ask()
+            timeout = questionary.text("timeout :", default="10").ask()
+        else:
+            args = arg.split()
+            url = args[0]
+            timeout = args[1] if len(args) > 1 else "10"
+
+        if not url:
+            return
+
+        print(f"[*] Test de {url} avec un timeout de {timeout}s...")
+        status = network_check(url, timeout=int(timeout))
+        
+        if status is True:
+            print("[+] Network is up and running.")
+        elif status is False:
+            print("[-] Network is down.")
+        else:
+            print(f"[-] {status}")
+
+    # COMMANDE 6 : Back
+    def do_back(self, arg):
+        """Quitte la session de l'agent en cours et revient au menu principal. Usage: back"""
+        
+        if not self.current_target:
+            print("[-] Vous n'êtes pas dans une session d'agent.")
+            return
+
+        print(f"[*] Fermeture de la session avec l'agent {self.current_target[:8]}...")
+        
+        self.current_target = None
+        self.prompt = 'sOPown3d > '
+
+    # COMMANDE 7 : Quitter
+    def do_exit(self, arg):
+        """Quitte le programme."""
+        print("Exiting the program.")
+        return True
+
+    # Alias pour dire "quit"
+    def do_quit(self, arg):
+        """Quitte le programme. Usage: quit"""
+        return self.do_exit(arg)
+
+    # Gère Ctrl+C
+    def do_EOF(self, arg):
+        print()
+        return self.do_exit(arg)

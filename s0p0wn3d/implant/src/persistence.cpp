@@ -305,9 +305,14 @@ bool install_user_persistence() {
         return false;
     }
 
-    const DWORD bytes = static_cast<DWORD>((target.size() + 1) * sizeof(wchar_t));
+    // La valeur Run est une ligne de commande executee par l'Explorateur : un
+    // chemin contenant des espaces ("C:\Users\Jaures Acs\...") doit etre entre
+    // guillemets, sinon Windows s'arrete au premier espace et ne lance rien.
+    const std::wstring quoted_target = L"\"" + target + L"\"";
+
+    const DWORD bytes = static_cast<DWORD>((quoted_target.size() + 1) * sizeof(wchar_t));
     const LSTATUS written = RegSetValueExW(key, RunValueNameW, 0, REG_SZ,
-        reinterpret_cast<const BYTE*>(target.c_str()), bytes);
+        reinterpret_cast<const BYTE*>(quoted_target.c_str()), bytes);
     RegCloseKey(key);
 
     if (written != ERROR_SUCCESS) {

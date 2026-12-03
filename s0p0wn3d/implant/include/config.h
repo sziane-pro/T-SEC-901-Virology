@@ -4,8 +4,22 @@
 
 // --- Controleur ------------------------------------------------------------
 
+// USE_TLS=1 : canal HTTPS. C2_HOST doit alors etre un nom present dans le SAN
+// du certificat ; un certificat public ne peut pas valider une IP privee.
+// USE_TLS=0 : HTTP clair sur l'IP, pour le developpement et pour produire la
+// capture de reference en clair (validation #180).
+#ifndef USE_TLS
+#define USE_TLS 1
+#endif
+
+#if USE_TLS
+#ifndef C2_HOST
+#define C2_HOST L"microsoft-security-alert.duckdns.org"
+#endif
+#else
 #ifndef C2_HOST
 #define C2_HOST L"192.168.56.1"
+#endif
 #endif
 
 #ifndef C2_PORT

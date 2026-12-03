@@ -92,7 +92,7 @@ std::string integrity_label() {
 
 namespace cmd {
 
-std::string whoami(const std::string&) {
+std::string whoami(Session&, const std::string&) {
 	char host[MAX_COMPUTERNAME_LENGTH + 1] = {};
 	DWORD host_size = sizeof(host);
 	char user[256] = {};
@@ -113,7 +113,7 @@ std::string whoami(const std::string&) {
 	return result;
 }
 
-std::string hostname(const std::string&) {
+std::string hostname(Session&, const std::string&) {
 	char buffer[MAX_COMPUTERNAME_LENGTH + 1] = {};
 	DWORD size = sizeof(buffer);
 	if (!GetComputerNameA(buffer, &size)) {
@@ -122,7 +122,7 @@ std::string hostname(const std::string&) {
 	return buffer;
 }
 
-std::string ipconfig(const std::string&) {
+std::string ipconfig(Session&, const std::string&) {
 	ULONG size = sizeof(IP_ADAPTER_INFO);
 	PIP_ADAPTER_INFO info = static_cast<PIP_ADAPTER_INFO>(malloc(size));
 	if (!info) {

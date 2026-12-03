@@ -1,3 +1,5 @@
 #pragma once
 
-void start_implant();
+#include "commands.h"
+
+void start_implant(Session& session);

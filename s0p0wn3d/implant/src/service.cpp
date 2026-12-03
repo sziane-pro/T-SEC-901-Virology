@@ -1,5 +1,7 @@
 #include "service.h"
 #include "beacon.h"
+#include "commands.h"
+#include "commands_internal.h"
 #include "config.h"
 #include "log.h"
 #include <windows.h>
@@ -80,10 +82,13 @@ void WINAPI service_main(DWORD, LPWSTR*) {
     update_status(SERVICE_RUNNING);
     log_line("service demarre");
 
+    Session session;
+    session.cwd = cmd::current_directory();
+
     // Boucle équivalente à l'ancien main(), mais interrompable.
     while (WaitForSingleObject(g_stop_event, 0) == WAIT_TIMEOUT) {
         try {
-            start_implant();   // bloque jusqu'à stop_event (voir beacon.cpp)
+            start_implant(session);
         }
         catch (const std::exception& e) {
             log_line(std::string("exception: ") + e.what());

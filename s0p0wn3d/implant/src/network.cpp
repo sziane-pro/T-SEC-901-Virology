@@ -10,6 +10,15 @@
 
 namespace {
 
+// USE_TLS pilote le drapeau de securite de toutes les requetes. Il se pose sur
+// chaque WinHttpOpenRequest, pas sur la connexion : une requete en clair sur
+// un handle TLS (et inversement) echoue sans message clair.
+#if USE_TLS
+constexpr DWORD RequestFlags = WINHTTP_FLAG_SECURE;
+#else
+constexpr DWORD RequestFlags = 0;
+#endif
+
 // --- Connexion WinHTTP ----------------------------------------------------
 // La connexion HTTP est conservee d'un appel a l'autre : WinHTTP reutilise
 // alors la meme socket TCP (keep-alive), au lieu de rouvrir une connexion a
@@ -80,7 +89,7 @@ HttpReply post_json(const std::wstring& path,
 	}
 
 	HINTERNET request = WinHttpOpenRequest(http.server, L"POST", path.c_str(),
-		nullptr, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, 0);
+		nullptr, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, RequestFlags);
 	if (!request) {
 		reply.result = SendResult::NetworkError;
 		reply.error = GetLastError();

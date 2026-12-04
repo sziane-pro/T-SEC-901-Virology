@@ -4,6 +4,7 @@
 #include "commands_internal.h"
 #include "config.h"
 #include "log.h"
+#include "network.h"
 #include <windows.h>
 #include <exception>
 #include <string>
@@ -20,9 +21,13 @@ DWORD WINAPI service_ctrl_handler(DWORD control, DWORD, LPVOID, LPVOID) {
     case SERVICE_CONTROL_SHUTDOWN:
         if (g_status.dwCurrentState == SERVICE_RUNNING) {
             g_status.dwCurrentState = SERVICE_STOP_PENDING;
-            g_status.dwWaitHint = 10000;
+            g_status.dwWaitHint = 20000;
             SetServiceStatus(g_status_handle, &g_status);
         }
+        // Debloque un long-poll en cours. Sans cela, le thread reste bloque
+        // jusqu'a TimeoutReceiveMs (60 s), depasse dwWaitHint, et le SCM tue
+        // le processus : arret "inattendu" (7034) alors qu'il etait demande.
+        abort_current_request();
         if (g_stop_event) {
             SetEvent(g_stop_event);
         }
@@ -57,6 +62,17 @@ void update_status(DWORD state, DWORD exit_code = NO_ERROR) {
     SetServiceStatus(g_status_handle, &g_status);
 }
 
+// Un crash termine le processus sans que le SCM ait recu SERVICE_STOPPED :
+// il journalise alors un arret inattendu (7034). Rapporter l'arret depuis le
+// filtre d'exceptions transforme le crash en arret propre pour le SCM (7036),
+// sans masquer la cause.
+LONG WINAPI on_unhandled_exception(EXCEPTION_POINTERS*) {
+    if (g_status_handle) {
+        update_status(SERVICE_STOPPED, 0);
+    }
+    return EXCEPTION_EXECUTE_HANDLER;   // laisse le processus se terminer
+}
+
 void WINAPI service_main(DWORD, LPWSTR*) {
     // Retour 2 : initialiser g_status avant RegisterServiceCtrlHandlerExW
     // pour qu'un INTERROGATE reçu pendant le démarrage retourne un état valide
@@ -72,6 +88,8 @@ void WINAPI service_main(DWORD, LPWSTR*) {
     if (!g_status_handle) {
         return;
     }
+
+    SetUnhandledExceptionFilter(on_unhandled_exception);
 
     update_status(SERVICE_START_PENDING);
     if (!stop_event()) {

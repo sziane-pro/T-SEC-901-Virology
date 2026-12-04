@@ -8,8 +8,13 @@
 
 namespace {
 
-constexpr DWORD   RecoveryDelayMs  = 5000;
-constexpr DWORD   RecoveryResetDay = 86400;   // 1 jour, en secondes
+constexpr DWORD   RecoveryDelayMs     = 5000;
+// Le SCM remet le compteur d'echecs a zero apres cette duree de
+// fonctionnement stable. A 86400 s (24 h), trois arrets dans la journee
+// condamnaient le service jusqu'au prochain reboot ; une heure suffit pour
+// repartir sans attendre le redemarrage de la machine.
+constexpr DWORD   RecoveryResetPeriod = 3600;
+constexpr int     RecoveryActionCount = 5;
 
 // Emplacement plausible : ressemble a un composant de Windows Update.
 // Le nom ne reprend pas celui d'un binaire systeme (wuauserv vit dans
@@ -129,21 +134,21 @@ void stop_service_for_update() {
     CloseServiceHandle(scm);
 }
 
-// Configure les recovery actions : redemarrage apres 5 s, 3 fois, reset 1 jour.
-// Apres 3 crashs consecutifs le SCM abandonne (SC_ACTION_NONE implicite) et le
-// service reste STOPPED jusqu'au prochain reboot (SERVICE_AUTO_START le relance
-// alors). Le compteur se remet a 0 uniquement si le service tourne sans crasher
-// pendant dwResetPeriod (86400 s).
+// Configure les recovery actions : redemarrage apres 5 s, 5 fois, reset 1 heure.
+// Apres RecoveryActionCount arrets consecutifs le SCM abandonne (SC_ACTION_NONE
+// implicite) et le service reste STOPPED jusqu'a la fin de dwResetPeriod. Avec
+// une heure, l'agent repart au plus tard une heure apres le dernier echec, au
+// lieu d'attendre le prochain reboot.
 bool apply_failure_actions(SC_HANDLE service) {
-    SC_ACTION actions[3] = {};
+    SC_ACTION actions[RecoveryActionCount] = {};
     for (auto& a : actions) {
         a.Type  = SC_ACTION_RESTART;
         a.Delay = RecoveryDelayMs;
     }
 
     SERVICE_FAILURE_ACTIONSW sfa{};
-    sfa.dwResetPeriod = RecoveryResetDay;
-    sfa.cActions      = 3;
+    sfa.dwResetPeriod = RecoveryResetPeriod;
+    sfa.cActions      = RecoveryActionCount;
     sfa.lpsaActions   = actions;
 
     if (!ChangeServiceConfig2W(service, SERVICE_CONFIG_FAILURE_ACTIONS, &sfa)) {

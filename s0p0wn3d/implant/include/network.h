@@ -20,5 +20,12 @@ HttpReply post_json(const std::wstring& path,
                     const std::string& body,
                     const std::string& session_token = std::string());
 
+// Interrompt la requete en cours, si une requete est bloquee dans post_json.
+// Appelable depuis un autre thread : la fermeture du handle WinHTTP fait
+// echouer l'appel bloquant et rend la main a la boucle immediatement.
+// A utiliser avant un arret de service, sinon le SCM tue le processus au
+// bout de dwWaitHint et journalise un arret inattendu (evenement 7034).
+void abort_current_request();
+
 // Premiere adresse IPv4 locale non-loopback, "0.0.0.0" si aucune.
 std::string local_ipv4();

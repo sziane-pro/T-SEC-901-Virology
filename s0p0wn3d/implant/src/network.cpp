@@ -3,6 +3,7 @@
 #include <windows.h>
 #include <winhttp.h>
 #include <iphlpapi.h>
+#include <mutex>
 #include <string>
 
 #pragma comment(lib, "winhttp.lib")
@@ -19,6 +20,36 @@ struct HttpConnection {
 	HINTERNET session = nullptr;
 	HINTERNET server = nullptr;
 };
+
+// Requete en vol, pour pouvoir l'interrompre depuis le handler de service.
+// Le mutex ne protege que le pointeur : il n'est jamais tenu pendant un appel
+// WinHTTP bloquant.
+std::mutex g_in_flight_mutex;
+HINTERNET  g_in_flight = nullptr;
+
+void set_in_flight(HINTERNET request) {
+	std::lock_guard<std::mutex> lock(g_in_flight_mutex);
+	g_in_flight = request;
+}
+
+// Detache la requete du slot global. Renvoie true si c'est bien nous qui
+// devons la fermer, false si abort_current_request l'a deja fermee.
+bool clear_in_flight(HINTERNET request) {
+	std::lock_guard<std::mutex> lock(g_in_flight_mutex);
+	if (g_in_flight != request) {
+		return false;
+	}
+	g_in_flight = nullptr;
+	return true;
+}
+
+// Ferme la requete sauf si abort_current_request s'en est deja charge,
+// pour ne pas fermer deux fois le meme handle.
+void close_request(HINTERNET request) {
+	if (clear_in_flight(request)) {
+		WinHttpCloseHandle(request);
+	}
+}
 
 HttpConnection& shared_connection() {
 	static HttpConnection http;
@@ -86,6 +117,7 @@ HttpReply post_json(const std::wstring& path,
 		reply.error = GetLastError();
 		return reply;
 	}
+	set_in_flight(request);
 
 	const std::wstring headers = request_headers(session_token);
 
@@ -98,7 +130,7 @@ HttpReply post_json(const std::wstring& path,
 	if (!sent || !WinHttpReceiveResponse(request, nullptr)) {
 		reply.result = SendResult::NetworkError;
 		reply.error = GetLastError();
-		WinHttpCloseHandle(request);
+		close_request(request);
 		close_connection(http);   // la socket est probablement morte
 		return reply;
 	}
@@ -110,7 +142,7 @@ HttpReply post_json(const std::wstring& path,
 		WINHTTP_HEADER_NAME_BY_INDEX, &status, &status_size, WINHTTP_NO_HEADER_INDEX)) {
 		reply.result = SendResult::NetworkError;
 		reply.error = GetLastError();
-		WinHttpCloseHandle(request);
+		close_request(request);
 		return reply;
 	}
 
@@ -152,7 +184,7 @@ HttpReply post_json(const std::wstring& path,
 		response_body.append(chunk.data(), read);
 	}
 
-	WinHttpCloseHandle(request);
+	close_request(request);
 
 	if (!connection_ok) {
 		close_connection(http);   // flux desynchronise : on repart propre
@@ -164,6 +196,20 @@ HttpReply post_json(const std::wstring& path,
 		reply.body = response_body;
 	}
 	return reply;
+}
+
+void abort_current_request() {
+	HINTERNET request = nullptr;
+	{
+		std::lock_guard<std::mutex> lock(g_in_flight_mutex);
+		request = g_in_flight;
+		g_in_flight = nullptr;
+	}
+	if (request) {
+		// La fermeture fait echouer l'appel WinHttp* en cours sur l'autre
+		// thread : la boucle reprend et voit le drapeau d'arret.
+		WinHttpCloseHandle(request);
+	}
 }
 
 std::string local_ipv4() {

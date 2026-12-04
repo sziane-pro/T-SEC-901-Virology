@@ -88,7 +88,7 @@ Les sections détaillées sont dans :
 - **Persistance à deux niveaux** selon le contexte :
   - élevé → copie dans `%ProgramData%\Microsoft\WindowsUpdate\` + service `AUTO_START`
   - non élevé → copie dans `%LOCALAPPDATA%\…` + clé `HKCU\…\Run`
-- Résilience : actions de récupération du SCM (3 relances à 5 s)
+- Résilience : actions de récupération du SCM (5 relances à 5 s, compteur remis à zéro après 1 h)
 - Instance unique par session (mutex local)
 - Métadonnées de version plausibles, sous-système GUI en Release (aucune console)
 - Nettoyage : suppression du service, des copies, de la clé et du binaire de lancement
@@ -278,6 +278,13 @@ autorisé en entrée sur l'hôte.
 | Copie `UpdateAssistant.exe` | `%ProgramData%` et/ou `%LOCALAPPDATA%` | scan, explorateur |
 | Trafic périodique | TCP/8080 vers l'hôte | netflow, `netstat`, pare-feu |
 | Suppression planifiée | `PendingFileRenameOperations` | `Get-ItemProperty`, Autoruns |
+| Redémarrages de service | Journal Système, événements 7034/7036 | Event Viewer, corrélation de 7034 rapprochés |
+
+Un arrêt demandé (`sc stop`, arrêt de Windows, `uninstall`) produit un 7036
+banal : le service rapporte son état. Un arrêt brutal (`taskkill /F`, EDR,
+gestionnaire de tâches) produit un 7034, que le service ne peut pas empêcher.
+Un crash est converti en arrêt propre par le filtre d'exceptions terminal,
+mais les relances rapprochées du SCM restent un motif visible.
 
 ### Remédiation
 
@@ -322,8 +329,8 @@ clé `Run`). Sur la VM de test avec Defender à jour, la version actuelle n'a
   immédiatement visible (`Get-AuthenticodeSignature` → `NotSigned`).
 - Le nom du mutex (`Local\WindowsUpdateAssistant`) est énumérable.
 - Pas de nettoyage des journaux d'événements (`#197` partiellement traité).
-- Le quota de relances du SCM est de 3 par 24 h : au-delà, le service reste
-  arrêté jusqu'au prochain démarrage.
+- Le quota de relances du SCM est de 5 par heure : au-delà, le service reste
+  arrêté jusqu'à la fin de la période de réinitialisation.
 
 ---
 

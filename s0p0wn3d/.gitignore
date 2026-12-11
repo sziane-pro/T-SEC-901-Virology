@@ -7,6 +7,7 @@ implant/CMakeUserPresets.json
 implant/compile_commands.json
 c2/config/*.pem
 c2/controller/tmp.py
+c2/logs/c2_server.log
 
 *.obj
 *.pdb

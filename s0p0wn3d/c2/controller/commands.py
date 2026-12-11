@@ -34,6 +34,20 @@ class CommandManager:
         self.command_queues.setdefault(client_id, queue.Queue()).put(cmd)
         return cmd
 
+    def verify_command_id(self, command_id, client_id):
+        if not command_id or not client_id:
+            return None
+        
+        commande_cible = self.commands.get(command_id)
+
+        if not commande_cible:
+            return None
+
+        if commande_cible.client_id != client_id:
+            return None
+
+        return True
+
     def wait_for_command(self, client_id, timeout):
         """Long-poll : attend une commande jusqu'à `timeout` secondes.
 
@@ -55,7 +69,7 @@ class CommandManager:
     def save_command_result(self, client_id, command_id, result, status):
 
         if not client_id or not command_id or not result or not status:
-            return "One or more required arguments are missing."
+            return None
 
         if client_id not in self.command_results:
             self.command_results[client_id] = {}
@@ -65,7 +79,6 @@ class CommandManager:
             command_id=command_id,
             result=result,
             status=status,
-            completed_at=datetime.now()
         )
 
         self.command_results[client_id][command_id] = result_model

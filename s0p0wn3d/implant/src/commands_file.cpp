@@ -215,7 +215,30 @@ std::string cd(Session& session, const std::string& args) {
 }
 
 std::string dir(Session& session, const std::string& args) {
-    const std::string target = unquote(args);
+    // Pagination : "dir <chemin> [offset]". Le dernier jeton, s'il est
+    // purement numerique, est l'offset (0 = debut). Le resultat reste borne
+    // a MaxListingEntries, mais on peut parcourir un repertoire entier.
+    std::string target = args;
+    size_t offset = 0;
+    const size_t last_space = target.find_last_of(" \t");
+    if (last_space != std::string::npos) {
+        const std::string tail = trim(target.substr(last_space + 1));
+        bool numeric = !tail.empty();
+        size_t value = 0;
+        for (const char c : tail) {
+            if (c < '0' || c > '9') {
+                numeric = false;
+                break;
+            }
+            value = value * 10 + static_cast<size_t>(c - '0');
+        }
+        if (numeric) {
+            offset = value;
+            target = trim(target.substr(0, last_space));
+        }
+    }
+
+    target = unquote(target);
     const std::string resolved = resolve_path(session, target);
     const std::string pattern = search_pattern(resolved);
 
@@ -226,36 +249,53 @@ std::string dir(Session& session, const std::string& args) {
     }
 
     std::string result = "Repertoire de " + resolved + "\n\n";
+    size_t index = 0;      // position absolue dans le repertoire
+    size_t shown = 0;      // entrees de la page courante
     size_t files = 0;
     size_t folders = 0;
-    size_t shown = 0;
+    bool more = false;
 
     do {
         const std::string name = data.cFileName;
         if (name == "." || name == "..") {
             continue;
         }
-        if (shown >= MaxListingEntries) {
-            result += "... (liste tronquee a " + std::to_string(MaxListingEntries) + " entrees)\n";
-            break;
-        }
 
-        if (data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
-            result += "<DIR>          " + name + "\n";
-            ++folders;
+        if (index >= offset && shown < MaxListingEntries) {
+            if (data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
+                result += "<DIR>          " + name + "\n";
+                ++folders;
+            }
+            else {
+                const unsigned long long size =
+                    (static_cast<unsigned long long>(data.nFileSizeHigh) << 32) | data.nFileSizeLow;
+                result += human_size(size) + "\t" + name + "\n";
+                ++files;
+            }
+            ++shown;
         }
-        else {
-            const unsigned long long size =
-                (static_cast<unsigned long long>(data.nFileSizeHigh) << 32) | data.nFileSizeLow;
-            result += human_size(size) + "\t" + name + "\n";
-            ++files;
+        else if (index >= offset) {
+            more = true;   // il reste des entrees apres la page
         }
-        ++shown;
+        ++index;
     } while (FindNextFileA(handle, &data));
 
     FindClose(handle);
 
-    result += "\n" + std::to_string(files) + " fichier(s), " + std::to_string(folders) + " dossier(s)";
+    const std::string typed = target.empty() ? resolved : target;
+    if (shown == 0) {
+        result += "aucune entree a partir de l'offset " + std::to_string(offset) +
+            " (" + std::to_string(index) + " entree(s) au total)";
+        return result;
+    }
+
+    result += "\n" + std::to_string(files) + " fichier(s), " +
+        std::to_string(folders) + " dossier(s)";
+    result += "\nentrees " + std::to_string(offset + 1) + " a " +
+        std::to_string(offset + shown) + " sur " + std::to_string(index);
+    if (more) {
+        result += "\nsuite : dir " + typed + " " + std::to_string(offset + shown);
+    }
     return result;
 }
 

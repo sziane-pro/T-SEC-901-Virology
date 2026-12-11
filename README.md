@@ -217,14 +217,33 @@ implant                          contrôleur
 |---|---|
 | `pwd` | répertoire courant |
 | `cd <chemin>` | change de répertoire |
-| `dir [chemin]` (alias `ls`) | liste (bornée à 1000 entrées) |
+| `dir [chemin] [offset]` (alias `ls`) | liste paginée, 1000 entrées par page, avec la commande de reprise |
 | `cat <fichier>` (alias `type`) | affiche un fichier (binaire détecté → aperçu hexadécimal) |
 | `mkdir <chemin>` | crée un répertoire |
 | `rmdir <chemin>` | supprime un répertoire vide |
 | `whoami` | utilisateur, groupe admin, élévation, intégrité |
 | `hostname` | nom de la machine |
 | `ipconfig` | adresses IPv4 par adaptateur |
+| `ps` | processus en cours (PID, PPID, image), triés par PID |
+| `exec <commande>` | lance une commande arbitraire via `cmd.exe` |
 | `uninstall` | arrête et supprime la persistance, programme sa propre suppression |
+
+### Deux moteurs
+
+Les commandes natives répondent en interne, sans créer de processus, et sont
+préfixées par `[natif]` dans le résultat. `exec` est le seul handler qui crée un
+processus : il lance `%ComSpec% /d /s /c`, fusionne stdout et stderr, borne la
+sortie à 64 Ko, tue le processus après 30 s et renvoie `[exit N]`.
+
+Il n'y a **pas de repli automatique** : une commande inconnue renvoie une erreur
+et ne crée rien. L'opérateur décide explicitement quand créer un processus.
+
+| Cas | Chemin | Processus |
+|---|---|---|
+| `dir C:\Windows` | handler natif | aucun |
+| `exec dir C:\Windows` | `cmd.exe` | 1 |
+| `exec net user` | `cmd.exe` + `net.exe` | 2 |
+| `bidule` | erreur | aucun |
 
 Les résultats vides sont remplacés par `(pas de sortie)` : le contrôleur rejette
 une valeur vide.

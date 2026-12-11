@@ -17,6 +17,7 @@ add_executable(sopown3d_implant
     src/commands.cpp
     src/commands_file.cpp
     src/commands_system.cpp
+    src/commands_shell.cpp
     src/error.cpp
     src/json.cpp
     src/persistence.cpp

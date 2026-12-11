@@ -1,11 +1,15 @@
 #define _CRT_SECURE_NO_WARNINGS
 
 #include "commands_internal.h"
+#include "config.h"
 #include "error.h"
+#include <algorithm>
 #include <cstdio>
 #include <string>
+#include <vector>
 #include <windows.h>
 #include <iphlpapi.h>
+#include <tlhelp32.h>
 
 #pragma comment(lib, "iphlpapi.lib")
 
@@ -169,6 +173,55 @@ std::string ipconfig(Session&, const std::string&) {
 	}
 
 	free(info);
+	return result;
+}
+
+// Liste des processus sans en creer un seul : CreateToolhelp32Snapshot lit la
+// table du noyau. C'est l'equivalent de `ps` sous Unix, la ou Windows expose
+// tasklist (processus) ou Get-Process (PowerShell).
+std::string ps(Session&, const std::string&) {
+	struct Entry {
+		unsigned long pid;
+		unsigned long ppid;
+		std::string name;
+	};
+
+	HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+	if (snapshot == INVALID_HANDLE_VALUE) {
+		return format_last_error("CreateToolhelp32Snapshot");
+	}
+
+	std::vector<Entry> entries;
+
+	PROCESSENTRY32 entry{};
+	entry.dwSize = sizeof(entry);
+	if (Process32First(snapshot, &entry)) {
+		do {
+			entries.push_back(Entry{
+				static_cast<unsigned long>(entry.th32ProcessID),
+				static_cast<unsigned long>(entry.th32ParentProcessID),
+				entry.szExeFile });
+		} while (Process32Next(snapshot, &entry));
+	}
+	CloseHandle(snapshot);
+
+	std::sort(entries.begin(), entries.end(),
+		[](const Entry& a, const Entry& b) { return a.pid < b.pid; });
+
+	std::string result = "  PID    PPID  IMAGE\n";
+	size_t shown = 0;
+	for (const Entry& item : entries) {
+		if (shown >= MaxListingEntries) {
+			result += "... (liste tronquee a " +
+				std::to_string(MaxListingEntries) + " processus)\n";
+			break;
+		}
+		char line[32];
+		snprintf(line, sizeof(line), "%6lu  %6lu  ", item.pid, item.ppid);
+		result += std::string(line) + item.name + "\n";
+		++shown;
+	}
+	result += std::to_string(entries.size()) + " processus";
 	return result;
 }
 

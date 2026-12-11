@@ -13,6 +13,7 @@ std::string uninstall_handler(Session&, const std::string&) {
 struct Command {
     const char* name;
     std::string (*handler)(Session&, const std::string&);
+    bool native = true;   // false : le handler peut creer un processus
 };
 
 // Une ligne par commande : ajouter une capacite ne touche pas au dispatch.
@@ -30,6 +31,8 @@ const Command Commands[] = {
     {"whoami",    cmd::whoami},
     {"hostname",  cmd::hostname},
     {"ipconfig",  cmd::ipconfig},
+    {"ps",        cmd::ps},
+    {"exec",      cmd::exec, false},   // seul handler non natif
     {"uninstall", uninstall_handler},
 };
 
@@ -49,8 +52,13 @@ std::string execute_command(Session& session, const std::string& command) {
 
     for (const Command& entry : Commands) {
         if (name == entry.name) {
-            return entry.handler(session, args);
+            std::string output = entry.handler(session, args);
+            // exec s'etiquette lui-meme : pas de prefixe en double.
+            return entry.native ? "[natif] " + output : output;
         }
     }
-    return "Commande non supportee par l'implant natif : " + name;
+
+    // Pas de repli automatique : une commande inconnue ne cree aucun processus.
+    // L'operateur decide explicitement quand en creer un, avec `exec`.
+    return "Commande inconnue : \"" + name + "\"\nEssayez : exec " + line;
 }

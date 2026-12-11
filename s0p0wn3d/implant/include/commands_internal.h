@@ -53,5 +53,9 @@ std::string env     (Session& session, const std::string& args);
 std::string whoami   (Session& session, const std::string& args);
 std::string hostname (Session& session, const std::string& args);
 std::string ipconfig (Session& session, const std::string& args);
+std::string ps       (Session& session, const std::string& args);
+
+// --- shell -----------------------------------------------------------------
+std::string exec(Session& session, const std::string& args);
 
 }  // namespace cmd

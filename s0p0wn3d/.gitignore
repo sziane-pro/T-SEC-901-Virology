@@ -22,3 +22,4 @@ c2/controller/tmp.py
 # Sorties du compilateur de ressources (rc.exe)
 *.res
 RC*
+uploads/

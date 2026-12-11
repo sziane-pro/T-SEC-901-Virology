@@ -30,6 +30,7 @@ const Command Commands[] = {
     {"whoami",    cmd::whoami},
     {"hostname",  cmd::hostname},
     {"ipconfig",  cmd::ipconfig},
+    {"upload",    cmd::upload},
     {"uninstall", uninstall_handler},
 };
 

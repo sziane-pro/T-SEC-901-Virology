@@ -54,4 +54,8 @@ std::string whoami   (Session& session, const std::string& args);
 std::string hostname (Session& session, const std::string& args);
 std::string ipconfig (Session& session, const std::string& args);
 
+// upload <chemin> [--chunk-size <octets>]
+// Exfiltre un fichier vers le controleur en chunks Base64.
+std::string upload   (Session& session, const std::string& args);
+
 }  // namespace cmd

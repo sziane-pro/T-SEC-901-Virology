@@ -22,7 +22,11 @@ add_executable(sopown3d_implant
     src/persistence.cpp
     src/cleaner.cpp
     src/service.cpp
-    src/log.cpp  
+    src/log.cpp
+    src/base64.cpp
+    src/sha256.cpp
+    src/c2_helpers.cpp
+    src/commands_upload.cpp  
 )
 
 # Les headers sont dans include/ (portee limitee a cette cible).
@@ -33,6 +37,7 @@ target_link_libraries(sopown3d_implant PRIVATE
     winhttp
     ws2_32
     iphlpapi
+    bcrypt
 )
 
 # Pour supprimer l'affichage du terminal au double clic

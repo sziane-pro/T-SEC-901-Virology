@@ -93,3 +93,24 @@ class CommandManager:
 
     def get_all_command_results_for_client(self, client_id):
         return self.command_results.get(client_id, {})
+    
+    def get_commands_summary(self) -> list:
+        summary = []
+        seen_action_type = set()
+
+        for command_id, cmd in self.commands.items():
+
+            if cmd.action_type in seen_action_type:
+                continue
+
+            seen_action_type.add(cmd.action_type)
+
+            summary.append({
+                "action_type": cmd.action_type,
+                "command_id": cmd.command_id,
+                "client_id": cmd.client_id,
+                "send_at": cmd.send_at.strftime("%Y-%m-%d %H:%M:%S") if cmd.send_at else "Non envoyée",
+                "created_at": cmd.created_at.strftime("%Y-%m-%d %H:%M:%S"),
+            })
+
+        return summary

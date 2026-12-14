@@ -23,7 +23,8 @@ class C2Console(cmd.Cmd):
         super().__init__()
         self.manager = manager
         self.command_manager = command_manager
-        self.current_target = None 
+        self.current_target = None
+        self.commands_list = {}
 
     # COMMANDE 1 : Lister les agents
     def do_list(self, arg):
@@ -108,8 +109,26 @@ class C2Console(cmd.Cmd):
             return
             
         if not arg:
-            print("[-] Erreur : Spécifiez une commande (ex: send whoami)")
-            return
+            commands = self.command_manager.get_commands_summary()
+            if not commands:
+                print("[-] Aucune commande disponible")
+                return
+                
+            command_choices = [
+                questionary.Choice(
+                    title=f"{c['action_type']}",
+                    value=c['action_type']
+                )
+                for c in commands
+            ]
+
+            target_command_name = questionary.select(
+                "Sélectionnez une commande :",
+                choices=command_choices
+            ).ask()
+
+            if not target_command_name:
+                return None
             
         command_id = self.command_manager.generate_command_id()
         self.command_manager.queue_command(self.current_target, command_id, arg)

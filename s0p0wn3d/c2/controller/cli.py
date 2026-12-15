@@ -24,7 +24,6 @@ class C2Console(cmd.Cmd):
         self.manager = manager
         self.command_manager = command_manager
         self.current_target = None
-        self.commands_list = {}
 
     # COMMANDE 1 : Lister les agents
     def do_list(self, arg):
@@ -135,35 +134,35 @@ class C2Console(cmd.Cmd):
         print(f"[+] Commande '{arg}' mise en file d'attente pour l'agent {self.current_target[:8]}.")
         print("[*] Elle sera envoyée au prochain beacon.")
 
-        print(f"[*] Commande '{arg}' envoyée. En attente du résultat...")
+        # print(f"[*] Commande '{arg}' envoyée. En attente du résultat...")
 
-        timeout = 30
-        start_time = time.time()
-        result = None
+        # timeout = 30
+        # start_time = time.time()
+        # result = None
 
-        try:
-            while time.time() - start_time < timeout:
-                result = self.command_manager.get_command_result(self.current_target, command_id)
-                if result:
-                    break
+        # try:
+        #     while time.time() - start_time < timeout:
+        #         result = self.command_manager.get_command_result(self.current_target, command_id)
+        #         if result:
+        #             break
                 
-                sys.stdout.write(".")
-                sys.stdout.flush()
-                time.sleep(1)
-        except KeyboardInterrupt:
-            print("\n[-] Attente annulée par l'utilisateur.")
-            return
+        #         sys.stdout.write(".")
+        #         sys.stdout.flush()
+        #         time.sleep(1)
+        # except KeyboardInterrupt:
+        #     print("\n[-] Attente annulée par l'utilisateur.")
+        #     return
         
-        print()
+        # print()
 
-        if result:
-            print(f"\n[+] Résultat de la commande :")
-            print("-" * 40)
-            print(result)
-            print("-" * 40)
-        else:
-            print(f"[-] Timeout : L'agent n'a pas répondu dans les {timeout} secondes.")
-            print("[*] La commande reste dans sa file d'attente.")
+        # if result:
+        #     print(f"\n[+] Résultat de la commande :")
+        #     print("-" * 40)
+        #     print(result)
+        #     print("-" * 40)
+        # else:
+        #     print(f"[-] Timeout : L'agent n'a pas répondu dans les {timeout} secondes.")
+        #     print("[*] La commande reste dans sa file d'attente.")
 
     # COMMANDE 5 : Vérification réseau
     def do_netcheck(self, arg):
@@ -202,7 +201,91 @@ class C2Console(cmd.Cmd):
         self.current_target = None
         self.prompt = 'sOPown3d > '
 
-    # COMMANDE 7 : Quitter
+    # COMMANDE 7: Queued
+    def do_queued(self, arg):
+        """Affiche les commandes en attente. Usage: queued [client_id]"""
+        target = arg.strip() or None
+        commands = self.command_manager.get_queued_commands_summary(target)
+
+        if not commands:
+            print("[-] Aucune commande en attente.")
+            return
+
+        print(f"{'CLIENT':<12} | {'CMD_ID':<10} | {'ACTION':<20} | {'CREATED':<20} | {'STATE'}")
+        print("-" * 90)
+        for c in commands:
+            state = "ANNULÉE" if c["cancelled"] else "EN ATTENTE"
+            print(
+                f"{c['client_id'][:12]:<12} | "
+                f"{c['command_id'][:8]:<10} | "
+                f"{c['action_type']:<20} | "
+                f"{c['created_at']:<20} | "
+                f"{state}"
+            )
+
+    # COMMANDE 8: Cancel
+    def do_cancel(self, arg):
+        """Annuler l'envoie d'une commande. Usage: cancel <client_id> <command_id> OU juste 'cancel' pour interactif."""
+        
+        args = arg.split()
+
+        if len(args) == 1:
+            print("[-] cancel requiert 2 arguments. Pour le mode interactif, aucun argument est necessaire.")
+            return
+        
+        if not args:
+            clients = self.manager.get_clients_summary()
+
+            if not clients:
+                print("[-] Aucun agent disponible.")
+                return
+
+            agent_choices = [
+                questionary.Choice(
+                    title=f"{c['client_id']} | {'🟢 En ligne' if c['is_active'] else '🔴 Hors ligne'}",
+                    value=c['client_id']
+                )
+                for c in clients
+            ]
+
+            target_client_id = questionary.select(
+                "Sélectionnez l'agent cible :",
+                choices=agent_choices
+            ).ask()
+            
+            if target_client_id is None:
+                return
+
+            commands = self.command_manager.get_queued_commands_summary(target_client_id)
+
+            if not commands:
+                print("[-] Aucune commande en attente.")
+                return
+            
+            command_id_choice = [
+                questionary.Choice(
+                    title=f"{c['command_id']} | {c['action_type']} | {'ANNULÉE ' if c['cancelled'] else 'EN ATTENTE'}",
+                    value=c['command_id']
+                )
+                for c in commands
+            ]
+            
+            target_command_id = questionary.select(
+                "Sélectionnez l'id de commande :",
+                choices=command_id_choice
+            ).ask()
+            
+            if target_command_id is None:
+                return
+
+            self.command_manager.cancel_queue_command(target_command_id, target_client_id)
+            print(f"[+] Commande {target_command_id} supprimé de la liste.")
+        else:
+            clientId, commandId = args[0], args[1]
+            self.command_manager.cancel_queue_command(commandId, clientId)
+            print(f"[+] Commande {commandId} supprimé de la liste.")
+
+    # COMMANDE 9 : Quitter
     def do_exit(self, arg):
         """Quitte le programme."""
         print("Exiting the program.")

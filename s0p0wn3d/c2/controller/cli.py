@@ -134,35 +134,35 @@ class C2Console(cmd.Cmd):
         print(f"[+] Commande '{arg}' mise en file d'attente pour l'agent {self.current_target[:8]}.")
         print("[*] Elle sera envoyée au prochain beacon.")
 
-        # print(f"[*] Commande '{arg}' envoyée. En attente du résultat...")
+        print(f"[*] Commande '{arg}' envoyée. En attente du résultat...")
 
-        # timeout = 30
-        # start_time = time.time()
-        # result = None
+        timeout = 30
+        start_time = time.time()
+        result = None
 
-        # try:
-        #     while time.time() - start_time < timeout:
-        #         result = self.command_manager.get_command_result(self.current_target, command_id)
-        #         if result:
-        #             break
+        try:
+            while time.time() - start_time < timeout:
+                result = self.command_manager.get_command_result(self.current_target, command_id)
+                if result:
+                    break
                 
-        #         sys.stdout.write(".")
-        #         sys.stdout.flush()
-        #         time.sleep(1)
-        # except KeyboardInterrupt:
-        #     print("\n[-] Attente annulée par l'utilisateur.")
-        #     return
+                sys.stdout.write(".")
+                sys.stdout.flush()
+                time.sleep(1)
+        except KeyboardInterrupt:
+            print("\n[-] Attente annulée par l'utilisateur.")
+            return
         
-        # print()
+        print()
 
-        # if result:
-        #     print(f"\n[+] Résultat de la commande :")
-        #     print("-" * 40)
-        #     print(result)
-        #     print("-" * 40)
-        # else:
-        #     print(f"[-] Timeout : L'agent n'a pas répondu dans les {timeout} secondes.")
-        #     print("[*] La commande reste dans sa file d'attente.")
+        if result:
+            print(f"\n[+] Résultat de la commande :")
+            print("-" * 40)
+            print(result)
+            print("-" * 40)
+        else:
+            print(f"[-] Timeout : L'agent n'a pas répondu dans les {timeout} secondes.")
+            print("[*] La commande reste dans sa file d'attente.")
 
     # COMMANDE 5 : Vérification réseau
     def do_netcheck(self, arg):

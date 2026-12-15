@@ -92,8 +92,6 @@ def beacon():
 
     req = BeaconRequest(client_id=data.get("client_id"))
 
-    manager.update_last_seen(client_id=req.client_id)
-
     # Long-poll : la requete reste ouverte jusqu'a l'arrivee d'une commande
     # ou l'expiration de la tenue.
     commande = command_manager.wait_for_command(
@@ -104,9 +102,10 @@ def beacon():
             command_id=commande.command_id,
             command=commande.action_type
         )
+        manager.update_last_seen(client_id=req.client_id)
         return jsonify(response.to_dict()), 200
     else:
-        return api_error(408, "Timeout")
+        return api_error(204, "No Content")
 
 @app.route("/result", methods=["POST"])
 @app.route("/api/v2/updates/report", methods=["POST"])

@@ -9,3 +9,4 @@ class Command:
     action_type: str
     created_at: datetime
     send_at: Optional[datetime] = None
+    cancelled: bool = False

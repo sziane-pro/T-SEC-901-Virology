@@ -5,6 +5,7 @@ from logging.handlers import RotatingFileHandler
 import flask.cli
 from controller.clients import ClientManager
 from controller.commands import CommandManager
+from controller.uploads import UploadManager
 from controller.network import app, setup_network
 from controller.cli import C2Console
 
@@ -58,8 +59,9 @@ def main():
 
     client_manager = ClientManager()
     commands_manager = CommandManager(client_manager)
+    uploads_manager = UploadManager()
 
-    setup_network(client_manager, commands_manager)
+    setup_network(client_manager, commands_manager, uploads_manager)
 
     ssl_ctx = tls_context()
 

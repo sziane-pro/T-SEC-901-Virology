@@ -8,6 +8,7 @@
 struct Session {
     std::string cwd;
     std::map<std::string, std::string> env;   // noms normalises en majuscules
+    std::string session_token;                // jeton C2 courant
 };
 
 std::string execute_command(Session& session, const std::string& command);

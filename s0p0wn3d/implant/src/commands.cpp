@@ -33,6 +33,7 @@ const Command Commands[] = {
     {"ipconfig",  cmd::ipconfig},
     {"ps",        cmd::ps},
     {"exec",      cmd::exec, false},   // seul handler non natif
+    {"upload",    cmd::upload},
     {"uninstall", uninstall_handler},
 };
 

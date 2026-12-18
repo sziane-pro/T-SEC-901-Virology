@@ -8,8 +8,10 @@ from controller.clients import ClientManager
 from controller.commands import CommandManager
 from controller.protocol import RegisterRequest, RegisterResponse, BeaconResponse, BeaconRequest, CommandResult
 from controller.error import api_error
+from werkzeug.exceptions import HTTPException
 
 app = Flask(__name__)
+app.config["MAX_CONTENT_LENGTH"] = 1024 * 1024
 manager = None
 command_manager = None
 
@@ -39,6 +41,9 @@ def setup_network(client_manager_instance, command_manager_instance):
 @app.route("/register", methods=["POST"])
 @app.route("/api/v2/updates/session", methods=["POST"])
 def register():
+    if not request.is_json:
+        return api_error(415, "Content-Type must be application/json")
+
     data = request.get_json(silent=True)
 
     if not data:
@@ -71,6 +76,9 @@ def register():
 @app.route("/beacon", methods=["POST"])
 @app.route("/api/v2/updates/check", methods=["POST"])
 def beacon():
+    if not request.is_json:
+        return api_error(415, "Content-Type must be application/json")
+
     data = request.get_json(silent=True)
 
     if not data :
@@ -92,6 +100,8 @@ def beacon():
 
     req = BeaconRequest(client_id=data.get("client_id"))
 
+    manager.update_last_seen(client_id=req.client_id)
+
     # Long-poll : la requete reste ouverte jusqu'a l'arrivee d'une commande
     # ou l'expiration de la tenue.
     commande = command_manager.wait_for_command(
@@ -102,14 +112,20 @@ def beacon():
             command_id=commande.command_id,
             command=commande.action_type
         )
-        manager.update_last_seen(client_id=req.client_id)
         return jsonify(response.to_dict()), 200
     else:
-        return api_error(204, "No Content")
+        response = BeaconResponse(
+            command_id="",
+            command=""
+        )
+        return jsonify(response.to_dict()), 200
 
 @app.route("/result", methods=["POST"])
 @app.route("/api/v2/updates/report", methods=["POST"])
 def result():
+    if not request.is_json:
+        return api_error(415, "Content-Type must be application/json")
+
     data = request.get_json(silent=True)
 
     REQUIRED_FIELDS = ("command_id", "client_id",)
@@ -127,7 +143,7 @@ def result():
 
     is_valid_command_id = command_manager.verify_command_id(data.get("command_id"), data.get("client_id"))
     if not is_valid_command_id:
-        return api_error(400, "Invalid command_id")
+        return api_error(404, "Invalid command_id")
 
     client_id = manager.get_client_id_by_token(session_token)
     if not client_id:
@@ -154,7 +170,7 @@ def result():
             "message": success
         }), 200
     else:
-        return api_error(404, "Command result is empty")
+        return api_error(400, "Command result is empty")
 
 
 def network_check(url, timeout):
@@ -172,3 +188,7 @@ def handle_unexpected_error(e):
     app.logger.error(f"Unexpected error: {str(e)}")
     app.logger.error(traceback.format_exc())
     return api_error(500, "Internal Server Error")
+
+@app.errorhandler(HTTPException)
+def handle_http_error(e):
+    return api_error(e.code, e.description)

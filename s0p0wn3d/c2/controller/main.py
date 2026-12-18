@@ -68,7 +68,7 @@ def main():
             host="0.0.0.0",
             port=8080,
             threaded=True,
-            # ssl_context=ssl_ctx,
+            ssl_context=ssl_ctx,
             debug=False
         )
     )

@@ -24,7 +24,7 @@ class ClientManager:
     def register_client(self, client_id, shared_key, ip_private):
 
         if not client_id or not shared_key or not ip_private:
-            return False, "Argument(s) is missing"
+            return None
         
         if client_id not in self.whitelist or self.whitelist[client_id] != shared_key:
             return None
@@ -55,7 +55,7 @@ class ClientManager:
 
     def create_client(self, client_id, shared_key):
         if not client_id or not shared_key:
-            return False
+            return None
         
         if client_id not in self.whitelist:
             self.whitelist[client_id] = shared_key
@@ -67,17 +67,17 @@ class ClientManager:
         
         session = self.session.get(session_token)
         if session is None:
-            return False
+            return None
         
         if client_id != session.client_id:
-            return False
+            return None
 
         if session.revoked:
-            return False
+            return None
         
         if datetime.now() - session.created_at > SESSION_TTL:
-            del self.session[client_id]
-            return False
+            self.session.pop(session_token)
+            return None
         
         return hmac.compare_digest(session.session_token, session_token)
 

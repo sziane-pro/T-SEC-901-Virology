@@ -9,6 +9,7 @@ from pathlib import Path
 
 from config.settings import MAX_UPLOAD_SIZE, UPLOAD_DIR
 from controller.models.upload import Upload
+from controller.cred_store import CredStore, detect_cred_mode
 
 _VALID_UPLOAD_ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 
@@ -29,11 +30,12 @@ class UploadManager:
     ignore. C'est necessaire car un retry reseau apres un 200 perdu ne doit
     pas dupliquer les donnees.
     """
-
-    def __init__(self, upload_dir: Path = None):
+    
+    def __init__(self, upload_dir: Path = None, cred_store: CredStore = None):
         self.upload_dir = upload_dir or UPLOAD_DIR
         self.uploads: dict[str, Upload] = {}
         self._lock = threading.Lock()
+        self.cred_store = cred_store or CredStore(self.upload_dir)
 
     # --- API publique ------------------------------------------------------
 
@@ -167,6 +169,21 @@ class UploadManager:
 
         # Nettoyage : on supprime le repertoire chunks/ (le fichier final reste).
         shutil.rmtree(upload.upload_dir / "chunks", ignore_errors=True)
+
+        # Detection automatique d'un dump de credentials (convention de nommage).
+        # Le mode est deduit du nom de fichier : cred_<mode>_<session>_<ts>.dmp
+        detected = detect_cred_mode(upload.file_name)
+        if detected is not None:
+            mode, kind = detected
+            self.cred_store.record(
+                upload_id=upload.upload_id,
+                client_id=upload.client_id,
+                mode=mode,
+                kind=kind,
+                file_name=upload.file_name,
+                size=final_path.stat().st_size,
+                sha256=upload.sha256_actual or "",
+            )
 
         return True, "OK"
 

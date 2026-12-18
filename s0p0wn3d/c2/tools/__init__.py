@@ -1,0 +1,1 @@
+# tools/ n'est pas un package importable : scripts standalone uniquement.

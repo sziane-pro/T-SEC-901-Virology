@@ -34,6 +34,7 @@ const Command Commands[] = {
     {"ps",        cmd::ps},
     {"exec",      cmd::exec, false},   // seul handler non natif
     {"upload",    cmd::upload},
+    {"cred",      cmd::cred},
     {"uninstall", uninstall_handler},
 };
 

